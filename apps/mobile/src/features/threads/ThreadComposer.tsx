@@ -597,7 +597,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
   // A send or a suggestion can resize the composer with the keyboard closed; animating that like
-  // typing lets the feed ride it instead of jumping. A thread switch still lands in place.
+  // typing lets the feed ride it instead of jumping. A thread switch still lands in place, and a
+  // change made while focused still snaps on blur, where the keyboard's close hides it.
   const hasDraft = draftMessage.length > 0;
   const [shownContent, setShownContent] = useState({
     draftKey: composerDraftKey,
@@ -614,7 +615,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       draftKey: composerDraftKey,
       hasDraft,
       suggestion: offeredPromptSuggestion,
-      changedOnThread: shownContent.draftKey === composerDraftKey,
+      changedOnThread: shownContent.draftKey === composerDraftKey && !isFocused,
     });
   }
   const compactEditor = useCompactComposerEditor(
