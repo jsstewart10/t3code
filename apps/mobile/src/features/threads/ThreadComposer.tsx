@@ -596,11 +596,31 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     ) : null;
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
-  // Animate only while typing; a thread switch or restored draft lands in place.
+  // A send or a suggestion can resize the composer with the keyboard closed; animating that like
+  // typing lets the feed ride it instead of jumping. A thread switch still lands in place.
+  const hasDraft = draftMessage.length > 0;
+  const [shownContent, setShownContent] = useState({
+    draftKey: composerDraftKey,
+    hasDraft,
+    suggestion: offeredPromptSuggestion,
+    changedOnThread: false,
+  });
+  if (
+    shownContent.draftKey !== composerDraftKey ||
+    shownContent.hasDraft !== hasDraft ||
+    shownContent.suggestion !== offeredPromptSuggestion
+  ) {
+    setShownContent({
+      draftKey: composerDraftKey,
+      hasDraft,
+      suggestion: offeredPromptSuggestion,
+      changedOnThread: shownContent.draftKey === composerDraftKey,
+    });
+  }
   const compactEditor = useCompactComposerEditor(
     bodyText,
-    draftMessage.length > 0 || offeredPromptSuggestion !== null,
-    Platform.OS === "ios" && isFocused,
+    hasDraft || offeredPromptSuggestion !== null,
+    Platform.OS === "ios" && (isFocused || shownContent.changedOnThread),
   );
   const nativePasteSubmit = useSubmitAfterNativeImages({
     draftKey: composerDraftKey,
