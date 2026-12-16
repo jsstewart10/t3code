@@ -49,7 +49,14 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import Animated, { FadeIn, FadeOut, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  type AnimatedRef,
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  type SharedValue,
+  useAnimatedReaction,
+} from "react-native-reanimated";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { themeColorWithAlpha } from "../../lib/mobileTheme";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
@@ -162,6 +169,9 @@ export interface ThreadComposerProps {
   readonly contentMaxWidth?: number;
   readonly draftControls?: ReactNode;
   readonly bottomInset?: number;
+  /** The editor row, and its height on the UI thread, which leads the row's layout while it animates. */
+  readonly rowRef?: AnimatedRef<Animated.View>;
+  readonly rowHeight?: SharedValue<number>;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
   readonly selectedThread: EnvironmentThreadShell;
@@ -290,6 +300,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const bodyText = useComposerTextRole();
   const fallbackInputRef = useRef<ComposerEditorHandle>(null);
   const inputRef = props.editorRef ?? fallbackInputRef;
+  const { rowRef, rowHeight } = props;
   const acceptedSuggestionRef = useRef<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const settingsRoutePresentedRef = useRef(false);
@@ -597,8 +608,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
   // A send or a suggestion can resize the composer with the keyboard closed; animating that like
-  // typing lets the feed ride it instead of jumping. A thread switch still lands in place, and a
-  // change made while focused still snaps on blur, where the keyboard's close hides it.
+  // typing lets the feed ride it instead of jumping. A thread switch still lands in place.
   const hasDraft = draftMessage.length > 0;
   const [shownContent, setShownContent] = useState({
     draftKey: composerDraftKey,
@@ -615,13 +625,17 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       draftKey: composerDraftKey,
       hasDraft,
       suggestion: offeredPromptSuggestion,
-      changedOnThread: shownContent.draftKey === composerDraftKey && !isFocused,
+      changedOnThread: shownContent.draftKey === composerDraftKey,
     });
   }
   const compactEditor = useCompactComposerEditor(
     bodyText,
     hasDraft || offeredPromptSuggestion !== null,
     Platform.OS === "ios" && (isFocused || shownContent.changedOnThread),
+  );
+  useAnimatedReaction(
+    () => compactEditor.rowHeight.get(),
+    (height) => rowHeight?.set(height),
   );
   const nativePasteSubmit = useSubmitAfterNativeImages({
     draftKey: composerDraftKey,
@@ -1047,6 +1061,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 onPickFiles={props.onPickDraftFiles}
               />
               <Animated.View
+                ref={rowRef}
                 className="min-w-0 flex-1"
                 onLayout={compactEditor.onEditorLayout}
                 style={[
